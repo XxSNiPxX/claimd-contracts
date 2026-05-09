@@ -1,12 +1,16 @@
 use anchor_lang::prelude::*;
 
-use crate::constants::{CONFIG_SEED, REDEMPTION_SEED, VAULT_SEED};
+use crate::constants::{CAMPAIGN_SEED, CONFIG_SEED, VAULT_SEED};
+
 use crate::errors::ClaimdError;
+
 use crate::events::EscrowReleased;
-use crate::state::{EscrowVault, PlatformConfig, Redemption};
+
+use crate::state::{Campaign, CampaignState, EscrowVault, PlatformConfig};
 
 #[derive(Accounts)]
 pub struct ReleaseEscrow<'info> {
+    #[account(mut)]
     pub authority: Signer<'info>,
 
     #[account(
@@ -18,64 +22,83 @@ pub struct ReleaseEscrow<'info> {
 
     #[account(
         mut,
-        seeds = [REDEMPTION_SEED, redemption.mint.as_ref()],
-        bump = redemption.bump,
-        constraint = redemption.delivery_confirmed @ ClaimdError::DeliveryNotConfirmed,
-        constraint = !redemption.escrow_released @ ClaimdError::EscrowAlreadyReleased,
-        constraint = !redemption.refunded @ ClaimdError::EscrowAlreadyRefunded,
+        seeds = [
+            CAMPAIGN_SEED,
+            &campaign.campaign_id.to_le_bytes()
+        ],
+        bump = campaign.bump,
+        constraint = campaign.state == CampaignState::Completed
+            @ ClaimdError::CampaignNotFinalized,
+        constraint = !campaign.escrow_released
+            @ ClaimdError::EscrowAlreadyReleased,
     )]
-    pub redemption: Account<'info, Redemption>,
+    pub campaign: Account<'info, Campaign>,
 
     #[account(
         mut,
-        seeds = [VAULT_SEED, vault.mint.as_ref()],
+        seeds = [
+            VAULT_SEED,
+            campaign.key().as_ref()
+        ],
         bump = vault.bump,
-        constraint = vault.mint == redemption.mint @ ClaimdError::MintMismatch,
     )]
     pub vault: Account<'info, EscrowVault>,
 
     /// CHECK:
-    /// Safe because identity is constrained against `config.treasury`.
-    #[account(mut, address = config.treasury)]
+    /// Verified against config.
+    #[account(
+        mut,
+        address = config.treasury
+    )]
     pub treasury: UncheckedAccount<'info>,
 }
 
 pub fn handler(ctx: Context<ReleaseEscrow>) -> Result<()> {
-    let now = Clock::get()?.unix_timestamp;
-    let amount = ctx.accounts.redemption.payment_amount;
+    let amount = ctx.accounts.vault.amount;
+
+    require!(amount > 0, ClaimdError::InsufficientEscrowBalance);
 
     let vault_ai = ctx.accounts.vault.to_account_info();
+
     let treasury_ai = ctx.accounts.treasury.to_account_info();
 
     {
         let mut vault_lamports = vault_ai.try_borrow_mut_lamports()?;
+
         **vault_lamports = vault_lamports
             .checked_sub(amount)
             .ok_or(ClaimdError::MathOverflow)?;
     }
+
     {
         let mut treasury_lamports = treasury_ai.try_borrow_mut_lamports()?;
+
         **treasury_lamports = treasury_lamports
             .checked_add(amount)
             .ok_or(ClaimdError::MathOverflow)?;
     }
 
     {
-        let redemption = &mut ctx.accounts.redemption;
-        redemption.escrow_released = true;
+        let vault = &mut ctx.accounts.vault;
+
+        vault.amount = 0;
+
+        vault.released = true;
     }
 
     {
-        let vault = &mut ctx.accounts.vault;
-        vault.amount = 0;
+        let campaign = &mut ctx.accounts.campaign;
+
+        campaign.escrow_released = true;
+
+        campaign.state = CampaignState::EscrowReleased;
     }
 
     emit!(EscrowReleased {
-        mint: ctx.accounts.redemption.mint,
+        campaign_id: ctx.accounts.campaign.campaign_id,
         treasury: ctx.accounts.config.treasury,
         amount,
-        is_sol: true,
-        timestamp: now,
+        timestamp: Clock::get()?.unix_timestamp,
     });
 
     Ok(())

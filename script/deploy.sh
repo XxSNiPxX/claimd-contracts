@@ -39,13 +39,13 @@ echo "========================================"
 
 anchor deploy
 
-PROGRAM_ID=$(solana address -k target/deploy/claimd-keypair.json)
+# PROGRAM_ID=$(solana address -k target/deploy/claimd-keypair.json)
 
-echo ""
-echo "========================================"
-echo "Program deployed:"
-echo "$PROGRAM_ID"
-echo "========================================"
+# echo ""
+# echo "========================================"
+# echo "Program deployed:"
+# echo "$PROGRAM_ID"
+# echo "========================================"
 
 export CLAIMD_PROGRAM_ID=$PROGRAM_ID
 
@@ -57,7 +57,10 @@ export DATABASE_URL=postgres://postgres:postgres@localhost/claimd
 export JWT_SECRET=dev-secret
 
 export SHIPPING_ENCRYPTION_KEY=0000000000000000000000000000000000000000000000000000000000000000
+anchor test
+
 solana airdrop 100 8Yt6UPyLLna18LwfDMzrNLtCmqXmpi9BotdYMkSSwWNF --url localhost
+
 echo ""
 echo "========================================"
 echo "Running backend"

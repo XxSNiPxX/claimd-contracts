@@ -1,27 +1,29 @@
-//! Shared constants. Centralizing the seed strings makes it harder to
-//! mistype a seed and end up with a different (still-valid) PDA, which
-//! would break account validation silently.
-
 use anchor_lang::prelude::*;
 
-#[constant]
+// =========================================================
+// PDA Seeds
+// =========================================================
+
 pub const CONFIG_SEED: &[u8] = b"config";
 
-#[constant]
-pub const DROP_SEED: &[u8] = b"drop";
+pub const SKU_SEED: &[u8] = b"sku";
 
-#[constant]
-pub const REDEMPTION_SEED: &[u8] = b"redemption";
+pub const CAMPAIGN_SEED: &[u8] = b"campaign";
 
-#[constant]
+pub const CAMPAIGN_SKU_SEED: &[u8] = b"campaign_sku";
+
+pub const WINNER_SEED: &[u8] = b"winner";
+
 pub const VAULT_SEED: &[u8] = b"vault";
 
-#[constant]
-pub const GIFT_SEED: &[u8] = b"gift";
+// =========================================================
+// String Limits
+// =========================================================
 
-/// Maximum length for a Drop's display name (in bytes).
 pub const MAX_NAME_LEN: usize = 64;
 
-/// Maximum length for a metadata URI (in bytes). 200 fits typical
-/// Arweave / IPFS gateway URLs comfortably.
-pub const MAX_URI_LEN: usize = 200;
+pub const MAX_SYMBOL_LEN: usize = 16;
+
+pub const MAX_URI_LEN: usize = 256;
+
+pub const MAX_DESCRIPTION_LEN: usize = 512;

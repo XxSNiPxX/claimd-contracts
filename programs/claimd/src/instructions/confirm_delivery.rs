@@ -1,21 +1,14 @@
 use anchor_lang::prelude::*;
 
-use crate::constants::{CONFIG_SEED, REDEMPTION_SEED};
-use crate::errors::ClaimdError;
-use crate::events::DeliveryConfirmed;
-use crate::state::{PlatformConfig, Redemption};
+use crate::constants::{CAMPAIGN_SEED, CONFIG_SEED, WINNER_SEED};
 
-/// Admin marks a redeemed NFT as having had its physical item
-/// successfully delivered. This is a prerequisite to
-/// `release_escrow`.
-///
-/// We do NOT require the NFT to have been redeemed first — in some
-/// flows the admin may know the package shipped/arrived before the
-/// recipient has formally redeemed on-chain. The escrow can't be
-/// released until both `redeemed` and `delivery_confirmed`, though
-/// (see release_escrow).
+use crate::errors::ClaimdError;
+
+use crate::state::{Campaign, CampaignState, PlatformConfig, Winner, WinnerState};
+
 #[derive(Accounts)]
 pub struct ConfirmDelivery<'info> {
+    #[account(mut)]
     pub authority: Signer<'info>,
 
     #[account(
@@ -27,22 +20,48 @@ pub struct ConfirmDelivery<'info> {
 
     #[account(
         mut,
-        seeds = [REDEMPTION_SEED, redemption.mint.as_ref()],
-        bump = redemption.bump,
-        constraint = !redemption.delivery_confirmed @ ClaimdError::DeliveryAlreadyConfirmed,
-        constraint = !redemption.refunded @ ClaimdError::AlreadyRefunded,
+        seeds = [
+            CAMPAIGN_SEED,
+            &campaign.campaign_id.to_le_bytes()
+        ],
+        bump = campaign.bump,
     )]
-    pub redemption: Account<'info, Redemption>,
+    pub campaign: Account<'info, Campaign>,
+
+    #[account(
+        mut,
+        seeds = [
+            WINNER_SEED,
+            campaign.key().as_ref(),
+            winner.wallet.as_ref()
+        ],
+        bump = winner.bump,
+    )]
+    pub winner: Account<'info, Winner>,
 }
 
 pub fn handler(ctx: Context<ConfirmDelivery>) -> Result<()> {
-    let redemption = &mut ctx.accounts.redemption;
-    redemption.delivery_confirmed = true;
+    let winner = &mut ctx.accounts.winner;
 
-    emit!(DeliveryConfirmed {
-        mint: redemption.mint,
-        timestamp: Clock::get()?.unix_timestamp,
-    });
+    require!(
+        winner.state == WinnerState::Delivered,
+        ClaimdError::InvalidWinnerState
+    );
+
+    winner.state = WinnerState::Completed;
+
+    winner.updated_at = Clock::get()?.unix_timestamp;
+
+    let campaign = &mut ctx.accounts.campaign;
+
+    campaign.completed_winner_count = campaign
+        .completed_winner_count
+        .checked_add(1)
+        .ok_or(ClaimdError::MathOverflow)?;
+
+    if campaign.completed_winner_count >= campaign.winner_count {
+        campaign.state = CampaignState::Completed;
+    }
 
     Ok(())
 }

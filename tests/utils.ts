@@ -17,52 +17,92 @@ import {
   Transaction,
 } from "@solana/web3.js";
 
+// =====================================================
+// PDA Seeds
+// =====================================================
+
 export const CONFIG_SEED = Buffer.from("config");
-export const DROP_SEED = Buffer.from("drop");
-export const REDEMPTION_SEED = Buffer.from("redemption");
+
+export const SKU_SEED = Buffer.from("sku");
+
+export const CAMPAIGN_SEED = Buffer.from("campaign");
+
+export const CAMPAIGN_SKU_SEED = Buffer.from("campaign_sku");
+
+export const WINNER_SEED = Buffer.from("winner");
+
 export const VAULT_SEED = Buffer.from("vault");
-export const GIFT_SEED = Buffer.from("gift");
+
+// =====================================================
+// PDA Helpers
+// =====================================================
 
 export function configPda(programId: PublicKey): [PublicKey, number] {
   return PublicKey.findProgramAddressSync([CONFIG_SEED], programId);
 }
 
-export function dropPda(programId: PublicKey, dropId: BN): [PublicKey, number] {
+export function skuPda(programId: PublicKey, skuId: BN): [PublicKey, number] {
   return PublicKey.findProgramAddressSync(
-    [DROP_SEED, dropId.toArrayLike(Buffer, "le", 8)],
+    [SKU_SEED, skuId.toArrayLike(Buffer, "le", 8)],
     programId,
   );
 }
 
-export function redemptionPda(
+export function campaignPda(
   programId: PublicKey,
-  mint: PublicKey,
+  campaignId: BN,
 ): [PublicKey, number] {
   return PublicKey.findProgramAddressSync(
-    [REDEMPTION_SEED, mint.toBuffer()],
+    [CAMPAIGN_SEED, campaignId.toArrayLike(Buffer, "le", 8)],
+    programId,
+  );
+}
+
+// =====================================================
+// Campaign SKU PDA
+// MUST MATCH RUST EXACTLY
+// Rust uses u32::to_le_bytes()
+// =====================================================
+
+export function campaignSkuPda(
+  programId: PublicKey,
+  campaign: PublicKey,
+  campaignSkuId: number,
+): [PublicKey, number] {
+  const idBuffer = Buffer.alloc(4);
+
+  idBuffer.writeUInt32LE(campaignSkuId, 0);
+
+  return PublicKey.findProgramAddressSync(
+    [CAMPAIGN_SKU_SEED, campaign.toBuffer(), idBuffer],
     programId,
   );
 }
 
 export function vaultPda(
   programId: PublicKey,
-  mint: PublicKey,
+  campaign: PublicKey,
 ): [PublicKey, number] {
   return PublicKey.findProgramAddressSync(
-    [VAULT_SEED, mint.toBuffer()],
+    [VAULT_SEED, campaign.toBuffer()],
     programId,
   );
 }
 
-export function giftPda(
+export function winnerPda(
   programId: PublicKey,
-  mint: PublicKey,
+  campaign: PublicKey,
+  wallet: PublicKey,
 ): [PublicKey, number] {
   return PublicKey.findProgramAddressSync(
-    [GIFT_SEED, mint.toBuffer()],
+    [WINNER_SEED, campaign.toBuffer(), wallet.toBuffer()],
     programId,
   );
 }
+
+// =====================================================
+// SOL Helpers
+// =====================================================
 
 export async function airdrop(
   connection: Connection,
@@ -82,6 +122,10 @@ export async function airdrop(
     "confirmed",
   );
 }
+
+// =====================================================
+// ATA Helpers
+// =====================================================
 
 function defaultAllowOwnerOffCurve(owner: PublicKey): boolean {
   return !PublicKey.isOnCurve(owner.toBytes());
@@ -130,6 +174,7 @@ export async function ensureAta2022(
   const latest = await connection.getLatestBlockhash();
 
   tx.feePayer = payer.publicKey;
+
   tx.recentBlockhash = latest.blockhash;
 
   const sig = await connection.sendTransaction(tx, [payer]);

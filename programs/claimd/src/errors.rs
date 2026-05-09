@@ -1,124 +1,94 @@
 use anchor_lang::prelude::*;
 
-/// Custom program errors.
-///
-/// Anchor assigns error codes starting at 6000.
-///
-/// Grouping errors by subsystem makes debugging easier:
-/// - authorization
-/// - drop lifecycle
-/// - purchases
-/// - NFT/redemption state
-/// - gift delegation
-/// - escrow
-/// - account validation
 #[error_code]
 pub enum ClaimdError {
-    // =========================================================
+    // =====================================================
     // Authorization
-    // =========================================================
-    #[msg("Caller is not authorized for this action")]
+    // =====================================================
+    #[msg("Unauthorized")]
     Unauthorized,
 
-    #[msg("Signer does not match platform authority")]
+    #[msg("Not platform authority")]
     NotPlatformAuthority,
 
-    #[msg("Signer is neither NFT owner nor delegated recipient")]
-    InvalidRedeemer,
+    // =====================================================
+    // Campaign
+    // =====================================================
+    #[msg("Campaign inactive")]
+    CampaignInactive,
 
-    // =========================================================
-    // Drop lifecycle
-    // =========================================================
-    #[msg("Drop is paused or inactive")]
-    DropInactive,
+    #[msg("Campaign paused")]
+    CampaignPaused,
 
-    #[msg("Drop maximum supply reached")]
-    DropSoldOut,
+    #[msg("Campaign already finalized")]
+    CampaignAlreadyFinalized,
 
-    #[msg("Provided name exceeds maximum length")]
-    NameTooLong,
+    #[msg("Campaign not finalized")]
+    CampaignNotFinalized,
 
-    #[msg("Provided metadata URI exceeds maximum length")]
-    UriTooLong,
+    #[msg("Campaign already completed")]
+    CampaignCompleted,
 
-    #[msg("max_supply cannot be reduced below minted count")]
-    InvalidMaxSupply,
+    #[msg("Campaign cancelled")]
+    CampaignCancelled,
 
-    // =========================================================
-    // Purchase
-    // =========================================================
-    #[msg("Insufficient funds")]
-    InsufficientFunds,
+    #[msg("Campaign already refunded")]
+    CampaignAlreadyRefunded,
 
-    #[msg("Arithmetic overflow")]
-    MathOverflow,
-
-    // =========================================================
-    // Redemption / NFT state
-    // =========================================================
-    #[msg("NFT already redeemed")]
-    AlreadyRedeemed,
-
-    #[msg("NFT is frozen")]
-    TransferFrozen,
-
-    #[msg("Token account does not hold NFT")]
-    TokenAccountEmpty,
-
-    // =========================================================
-    // Gift delegation
-    // =========================================================
-    #[msg("Gift delegation already exists")]
-    DelegationExists,
-
-    #[msg("No active gift delegation exists")]
-    NoActiveDelegation,
-
-    #[msg("Gift already claimed")]
-    GiftAlreadyClaimed,
-
-    #[msg("Gift delegation revoked")]
-    GiftRevoked,
-
-    #[msg("Gift delegation expired")]
-    GiftExpired,
-
-    #[msg("Caller is not designated recipient")]
-    NotGiftRecipient,
-
-    #[msg("Caller is not original delegator")]
-    NotGiftDelegator,
-
-    #[msg("NFT already delegated")]
-    AlreadyDelegated,
-
-    // =========================================================
-    // Escrow
-    // =========================================================
-    #[msg("Escrow already released")]
+    #[msg("Campaign escrow already released")]
     EscrowAlreadyReleased,
 
-    #[msg("Refund already processed")]
-    AlreadyRefunded,
+    #[msg("Invalid campaign state")]
+    InvalidCampaignState,
 
-    #[msg("Delivery not confirmed")]
-    DeliveryNotConfirmed,
+    #[msg("Campaign still active")]
+    CampaignStillActive,
 
-    #[msg("Delivery already confirmed")]
-    DeliveryAlreadyConfirmed,
+    // =====================================================
+    // SKU
+    // =====================================================
+    #[msg("SKU inactive")]
+    SkuInactive,
 
+    #[msg("Invalid SKU quantity")]
+    InvalidSkuQuantity,
+
+    // =====================================================
+    // Winner
+    // =====================================================
+    #[msg("Winner already claimed")]
+    RewardAlreadyClaimed,
+
+    #[msg("Invalid winner state transition")]
+    InvalidWinnerState,
+
+    #[msg("Winner already completed")]
+    WinnerAlreadyCompleted,
+
+    // =====================================================
+    // Escrow
+    // =====================================================
     #[msg("Escrow already refunded")]
     EscrowAlreadyRefunded,
 
-    // =========================================================
-    // Account validation
-    // =========================================================
-    #[msg("Account owner mismatch")]
-    OwnerMismatch,
+    #[msg("Insufficient escrow balance")]
+    InsufficientEscrowBalance,
 
-    #[msg("Mint mismatch between accounts")]
-    MintMismatch,
+    // =====================================================
+    // Validation
+    // =====================================================
+    #[msg("Name too long")]
+    NameTooLong,
 
-    #[msg("Original purchaser mismatch")]
-    OriginalPurchaserMismatch,
+    #[msg("Symbol too long")]
+    SymbolTooLong,
+
+    #[msg("URI too long")]
+    UriTooLong,
+
+    #[msg("Description too long")]
+    DescriptionTooLong,
+
+    #[msg("Math overflow")]
+    MathOverflow,
 }
